@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carrom live dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  --bg:#0a2226; --card:#11323a; --card-2:#1a424b; --line:#24505a;
+  --ink:#f3f8f5; --ink-2:#a9c4c4;
+  --t1:#3d8bff; --t1-deep:#1d5fd0; --t2:#f0524a; --t2-deep:#c4322b;
+  --gold:#f7bd3e; --on-gold:#2a1c00;
+  --wood:#e9c48d; --wood-line:#5a3517; --frame:#7a4520;
+  font-size:16px;
+}
+@media (min-width:1100px) and (min-height:600px){
+  /* One screen, no scrolling: everything scales with the display, from laptop to TV */
+  :root{font-size:clamp(10.5px,min(.8333vw,1.481vh),44px)}
+  body{height:100vh;overflow:hidden}
+  main{height:100vh}
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:Lexend,"Segoe UI",system-ui,sans-serif;line-height:1.25}
+button,input{font:inherit;color:inherit}
+[hidden]{display:none!important}
+main{display:grid;grid-template-rows:auto minmax(0,47fr) minmax(0,53fr);gap:1rem;padding:1rem 1.25rem 1.25rem}
+svg{display:block}
+.crown{width:1.1em;height:1.1em;display:inline-block;vertical-align:-.14em;fill:var(--gold)}
+.crown.lost{fill:none;stroke:var(--ink-2);stroke-width:1.5}
+
+/* top bar */
+header{display:flex;align-items:center;gap:2.5rem;min-height:3.25rem}
+h1{font-size:1.5rem;font-weight:700}
+.facts{display:flex;gap:2.25rem;font-size:1.25rem;color:var(--ink-2)}
+.facts b{color:var(--ink);font-size:1.75rem;font-weight:700;margin-left:.35rem}
+.tools{margin-left:auto;display:flex;align-items:center;gap:.6rem}
+.status{display:flex;align-items:center;gap:.55rem;color:var(--ink-2);font-size:1rem;margin-right:.6rem}
+.status i{width:.7rem;height:.7rem;border-radius:50%;background:var(--ink-2)}
+.status.live i{background:#4fd18b}
+.status.bad{color:var(--gold)} .status.bad i{background:var(--gold)}
+.btn{background:var(--card-2);border:0;border-radius:.6rem;padding:.55rem .95rem;font-size:1rem;cursor:pointer}
+.btn:hover{background:var(--line)}
+.btn.main{background:var(--gold);color:var(--on-gold);font-weight:600}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+
+/* scoreboard */
+.hero{display:grid;grid-template-columns:1fr 1.05fr 1fr;gap:1rem;min-height:0}
+.team{border-radius:1.25rem;padding:1.4rem 1.75rem;color:#fff;display:grid;grid-template-rows:auto 1fr auto;min-height:0;position:relative}
+.team.one{background:var(--t1-deep)} .team.two{background:var(--t2-deep)}
+.team.two .row{flex-direction:row-reverse} .team.two .last{text-align:left}
+.row{display:flex;justify-content:space-between;align-items:center;gap:1rem}
+.team h2{font-size:3rem;font-weight:700;line-height:1}
+.won{font-size:1.25rem;display:flex;align-items:center;gap:.7rem}
+.won b{font-size:3rem;line-height:1}
+.score{font-size:13.5rem;font-weight:700;line-height:.95;letter-spacing:-.04em;align-self:center}
+.last{font-size:1.25rem;text-align:right}
+.last b{display:block;font-size:4.25rem;line-height:1.05}
+.track{height:.85rem;border-radius:1rem;background:rgba(255,255,255,.25);overflow:hidden}
+.track span{display:block;height:100%;background:#fff;border-radius:1rem;transition:width .7s cubic-bezier(.2,.8,.2,1)}
+.goal{margin-top:.6rem;font-size:1.15rem;min-height:1.45rem}
+.team.two .goal{text-align:right} .team.two .track{transform:scaleX(-1)}
+.team.winner .goal{font-weight:700}
+.team.winner{box-shadow:inset 0 0 0 .4rem var(--gold)}
+.team.bump .score{animation:bump .7s cubic-bezier(.2,1.4,.4,1)}
+@keyframes bump{35%{transform:scale(1.09)}}
+
+/* the board, with players in their seats */
+.table{display:grid;grid-template:auto minmax(0,1fr) auto / 1fr auto 1fr;gap:.55rem .9rem;align-items:center;justify-items:center;min-height:0}
+.board{grid-area:2/2;height:100%;aspect-ratio:1;min-height:0}
+.board svg{width:100%;height:100%}
+.seat{border-radius:.9rem;padding:.45rem 1.1rem;background:var(--card);display:flex;align-items:center;gap:.8rem;font-size:1.5rem;font-weight:600;white-space:nowrap}
+.seat span:not(.q)::before{content:'';display:inline-block;width:.62em;height:.62em;border-radius:50%;background:var(--c);margin-right:.45em}
+.seat .q{font-size:1.5rem;font-weight:700}
+.seat small{display:none;font-size:1rem;font-weight:600}
+.seat.s0{grid-area:3/1/4/4}.seat.s1{grid-area:2/3;justify-self:start}
+.seat.s2{grid-area:1/1/2/4}.seat.s3{grid-area:2/1;justify-self:end}
+.seat.s1,.seat.s3{flex-direction:column;align-items:flex-start;gap:.15rem;padding:.7rem 1.1rem}
+.seat.next{background:var(--gold);color:var(--on-gold);font-size:2.1rem;font-weight:700}
+.seat.next small{display:block}
+.seat.next .crown{fill:var(--on-gold)}
+#striker{transition:transform .9s cubic-bezier(.3,.9,.3,1)}
+
+/* lower panels */
+.panels{display:grid;grid-template-columns:1.3fr 1.1fr 1.15fr 1fr;gap:1rem;min-height:0}
+.card{background:var(--card);border-radius:1.25rem;padding:1.15rem 1.3rem;display:flex;flex-direction:column;min-height:0;min-width:0}
+.card h3{font-size:1.25rem;font-weight:600}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:.5rem 1rem;flex-wrap:wrap}
+.legend{display:flex;gap:1.1rem;font-size:1rem;color:var(--ink-2)}
+.legend i{display:inline-block;width:.8rem;height:.8rem;border-radius:.2rem;margin-right:.4rem;background:var(--c)}
+.plot{flex:1;min-height:0;position:relative;margin-top:.6rem}
+.plot svg{position:absolute;inset:0;width:100%;height:100%}
+.plot text{fill:var(--ink-2);font-size:1rem;font-variant-numeric:tabular-nums}
+.plot text{paint-order:stroke;stroke:var(--card);stroke-width:.35rem;stroke-linejoin:round}
+.plot text.v{fill:var(--ink);font-weight:600;font-size:1.15rem}
+.strip{display:flex;gap:.3rem;margin-top:.5rem;overflow-x:auto;scrollbar-width:none}
+.strip div{flex:1 0 1.8rem;display:grid;justify-items:center;gap:.25rem;font-size:1rem}
+.strip b{width:min(2.1rem,100%);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:600;background:var(--c)}
+.note{font-size:.95rem;color:var(--ink-2);margin-top:.45rem}
+.h2h{flex:1;display:grid;grid-auto-rows:1fr;margin-top:.5rem;min-height:0}
+.h2h>div{display:grid;grid-template-columns:4.6rem 1fr 4.6rem;align-items:center;gap:.2rem .6rem;align-content:center}
+.h2h b{font-size:1.6rem;font-weight:700} .h2h b:last-of-type{text-align:right}
+.h2h .mid{display:grid;gap:.3rem;text-align:center;font-size:1.05rem;color:var(--ink-2)}
+.bars{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+.bars span{height:.5rem;position:relative}
+.bars span i{position:absolute;top:0;bottom:0;transition:width .7s}
+.bars span:first-child i{right:0;background:var(--t1);border-radius:4px 0 0 4px}
+.bars span:last-child i{left:0;background:var(--t2);border-radius:0 4px 4px 0}
+.breakers{flex:1;display:grid;grid-auto-rows:1fr;margin-top:.5rem;min-height:0}
+.breakers>div{display:grid;grid-template-columns:1fr auto;align-content:center;gap:.3rem .8rem;border-top:1px solid var(--line)}
+.breakers>div:first-child{border-top:0}
+.breakers .n{font-size:1.4rem;font-weight:600}
+.breakers .r{font-size:1.9rem;font-weight:700;line-height:1;align-self:end}
+.breakers .meter{grid-column:1/-1;height:.5rem;border-radius:4px;background:color-mix(in srgb,var(--c) 28%,var(--card));overflow:hidden}
+.breakers .meter i{display:block;height:100%;background:var(--c);border-radius:4px;transition:width .7s}
+.breakers p{grid-column:1/-1;color:var(--ink-2);font-size:1.05rem}
+.breakers p b{color:var(--ink);font-weight:600}
+#tip{position:fixed;z-index:5;pointer-events:none;background:#061518;border:1px solid var(--line);border-radius:.6rem;padding:.6rem .8rem;font-size:1rem;white-space:pre-line;max-width:20rem}
+.empty{margin:auto;color:var(--ink-2);text-align:center;font-size:1.1rem}
+
+/* setup */
+dialog{margin:auto;width:min(40rem,calc(100vw - 2rem));background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:1.25rem;padding:2rem;font-size:max(1rem,14px)}
+dialog::backdrop{background:rgba(4,16,18,.8)}
+dialog h2{font-size:1.6em;margin-bottom:.6rem}
+dialog ol{padding-left:1.3em;margin:.8rem 0 1.2rem;color:var(--ink-2)} dialog li{margin:.45rem 0}
+dialog li b{color:var(--ink)}
+dialog label{display:block;font-weight:600;margin-bottom:.4rem}
+dialog input{width:100%;padding:.8rem 1rem;border-radius:.6rem;border:1px solid var(--ink-2);background:var(--bg)}
+dialog .acts{display:flex;flex-wrap:wrap;gap:.7rem;margin-top:1.1rem}
+#problem{color:var(--gold);margin-top:.8rem;min-height:1.3em}
+
+@media (max-width:1099px),(max-height:599px){
+  main{grid-template-rows:auto;padding:.8rem}
+  header{flex-wrap:wrap;gap:.6rem 1.5rem} .facts{gap:1.3rem;font-size:1rem} .facts b{font-size:1.3rem}
+  .hero{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto}
+  .table{grid-column:1/-1;grid-row:2;height:26rem} .panels{grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr))}
+  .plot{flex:none;height:15rem} .h2h,.breakers{grid-auto-rows:auto;row-gap:.9rem} .breakers>div{padding-top:.7rem}
+}
+@media (max-width:700px){
+  .tools{margin-left:0;flex-wrap:wrap}
+  .team{padding:1rem} .team h2,.won b{font-size:1.8rem} .won{font-size:.9rem;gap:.4rem}
+  .score{font-size:5.5rem} .last{font-size:.9rem} .last b{font-size:2rem} .goal{font-size:.9rem}
+  .table{height:auto;grid-template-rows:auto auto auto;gap:.5rem} .board{width:40vw;height:auto}
+  .seat{font-size:1rem;padding:.4rem .6rem} .seat .q{font-size:1rem} .seat.next{font-size:1.2rem}
+  .seat.s1,.seat.s3{padding:.5rem}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="crown" viewBox="0 0 20 20"><path d="M2 5.5l4.2 3.6L10 3l3.8 6.1L18 5.5 16.4 16H3.6z" stroke-linejoin="round"/></symbol></svg>
+<main>
+  <header>
+    <h1>Carrom live</h1>
+    <div class="facts"><span>Game<b id="fGame">–</b></span><span>Round<b id="fRound">–</b></span><span>Rounds today<b id="fToday">–</b></span></div>
+    <div class="tools">
+      <div class="status" id="status" role="status"><i></i><span>Not connected</span></div>
+      <button class="btn" id="btnFull">Full screen</button>
+      <button class="btn" id="btnSetup">Sheet link</button>
+    </div>
+  </header>
+
+  <section class="hero">
+    <article class="team one" id="team0"></article>
+    <div class="table" id="table">
+      <div class="board"><svg viewBox="0 0 400 400" role="img" aria-label="Carrom board">
+        <rect width="400" height="400" rx="26" fill="var(--frame)"/><rect x="26" y="26" width="348" height="348" rx="6" fill="var(--wood)"/>
+        <g fill="#0a1a1c"><circle cx="46" cy="46" r="17"/><circle cx="354" cy="46" r="17"/><circle cx="46" cy="354" r="17"/><circle cx="354" cy="354" r="17"/></g>
+        <g fill="none" stroke="var(--wood-line)" stroke-width="2" id="lines"></g>
+        <g id="coins"></g>
+        <g id="striker"><circle cx="200" cy="311" r="17" fill="#fff" stroke="var(--wood-line)" stroke-width="2"/><circle cx="200" cy="311" r="10" fill="var(--gold)"/></g>
+      </svg></div>
+    </div>
+    <article class="team two" id="team1"></article>
+  </section>
+
+  <section class="panels">
+    <article class="card"><div class="head"><h3 id="raceTitle">Current game</h3><div class="legend"></div></div><div class="plot" id="race"></div><div class="strip" id="strip"></div><p class="note"><svg class="crown"><use href="#crown"/></svg> queen counted &nbsp; <svg class="crown lost"><use href="#crown"/></svg> queen wasted</p></article>
+    <article class="card"><div class="head"><h3>Points by game</h3><div class="legend"></div></div><div class="plot" id="games"></div></article>
+    <article class="card"><div class="head"><h3>Head to head</h3><div class="legend"></div></div><div class="h2h" id="h2h"></div></article>
+    <article class="card"><h3>Breaker stats</h3><div class="breakers" id="breakers"></div></article>
+  </section>
+</main>
+<div id="tip" hidden></div>
+
+<dialog id="setup">
+  <h2>Connect your Google Sheet</h2>
+  <p>The dashboard only reads the sheet. It never writes to it.</p>
+  <ol>
+    <li>In the sheet, choose <b>Share</b>, then set General access to <b>Anyone with the link</b>, <b>Viewer</b>.</li>
+    <li>Copy the sheet's link and paste it here.</li>
+  </ol>
+  <label for="link">Google Sheet link</label>
+  <input id="link" autocomplete="off" spellcheck="false" placeholder="https://docs.google.com/spreadsheets/d/…">
+  <p id="problem" role="alert"></p>
+  <div class="acts"><button class="btn main" id="btnConnect">Connect</button><button class="btn" id="btnDemo">View sample data</button><button class="btn" id="btnClose">Close</button></div>
+</dialog>
+
+<script>
+/* ---------- Settings you may want to change ---------- */
+const CONFIG = {
+  sheetLink: '',                 // optional: paste the Google Sheet link here to skip the setup box
+  calculatedTab: 'Calculated data', // the only tab this page reads
+  refreshSeconds: 5,
+  winningScore: 29               // points needed to win a game
+};
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const crown = (cls = '') => `<svg class="crown ${cls}"><use href="#crown"/></svg>`;
+const pct = v => v == null ? '–' : Math.round(v * 100) + '%';
+const show = v => v == null ? '–' : v;
+const teamColor = i => i === 0 ? 'var(--t1)' : i === 1 ? 'var(--t2)' : 'var(--line)';
+
+/* ---------- Reading the sheet ----------
+   Loaded as a script tag, because that works from a page opened as a local file. */
+let requestNo = 0;
+function readTab(sheetId, tab, headers, range) {
+  return new Promise((resolve, reject) => {
+    const name = 'carrom_' + (++requestNo), s = document.createElement('script');
+    const finish = (fn, arg) => { clearTimeout(timer); s.remove(); window[name] = () => {}; setTimeout(() => delete window[name], 60000); fn(arg); };
+    const timer = setTimeout(() => finish(reject, new Error('Google did not answer in time.')), 12000);
+    window[name] = r => {
+      if (r.status === 'error') {
+        const e = (r.errors || [])[0] || {};
+        return finish(reject, new Error(/access|denied|sign/i.test(e.reason + e.message) ? NO_ACCESS : (e.detailed_message || e.message || 'Google could not read the sheet.')));
+      }
+      finish(resolve, r.table);
+    };
+    s.onload = () => setTimeout(() => finish(reject, new Error(NO_ACCESS)), 200);
+    s.onerror = () => finish(reject, new Error(navigator.onLine ? NO_ACCESS : 'This device is offline.'));
+    s.src = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=responseHandler:${name};reqId:${requestNo}&headers=${headers}&sheet=${encodeURIComponent(tab)}${range ? '&range=' + range : ''}&_=${Date.now()}`;
+    document.head.append(s);
+  });
+}
+const NO_ACCESS = 'The sheet could not be opened. Check the link, and that General access is "Anyone with the link".';
+
+const IN_PREVIEW = window.self !== window.top;
+const PREVIEW_HELP = 'This preview cannot reach Google Sheets. Download the file, then open it in Chrome or Edge.';
+
+const cell = c => c && c.v != null ? c.v : null;
+function labels(table) {
+  const out = {};
+  for (const r of table.rows) { const k = cell(r.c[0]), v = cell(r.c[1]); if (k != null) out[String(k).trim()] = typeof v === 'string' ? v.trim() : v; }
+  return out;
+}
+/* Every figure is a cell in the calculated tab:
+     F:G   labelled figures        F58:J62  breaker stats
+     A2:D  points for each game    L:W      rounds of the current game, one row per round
+   Cells are found by their label or column heading, not by row number.
+   Google returns one data type per column, so text cells in G are read separately. */
+async function readSheet(id) {
+  const tab = CONFIG.calculatedTab;
+  const [figures, names, order, perGame, perRound] = await Promise.all([
+    readTab(id, tab, 0, 'F1:J62'), readTab(id, tab, 0, 'F3:G12'), readTab(id, tab, 0, 'F19:G23'),
+    readTab(id, tab, 1, 'A2:E100'), readTab(id, tab, 1, 'L1:W200')
+  ]);
+  const text = { ...labels(names), ...labels(order) }, cells = labels(figures);
+  const teams = [text['Team 1'], text['Team 2']];
+  if (!teams[0] || !teams[1]) throw new Error(`"Team 1" and "Team 2" were not found in the "${tab}" tab.`);
+
+  const breakers = {};
+  for (const r of figures.rows) { const k = cell(r.c[0]); if (k != null) breakers[String(k).trim()] = r.c.slice(1, 5).map(cell); }
+
+  const heads = t => t.cols.map(c => (c.label || '').trim());
+  const gh = heads(perGame), games = perGame.rows.filter(r => cell(r.c[0]) > 0)
+    .map(r => ({ n: cell(r.c[0]), s: teams.map(t => gh.indexOf(t) < 1 ? 0 : cell(r.c[gh.indexOf(t)]) ?? 0) }));
+
+  const rh = heads(perRound), at = k => { const i = rh.indexOf(k); if (i < 0) throw new Error(`The "${k}" column was not found in columns L to W of the "${tab}" tab.`); return i; };
+  const col = { round: at('round_number'), team: at('winning_team_id'), points: at('points'), queen: at('queen_player_id'), opener: at('opener_player_id') };
+  const totals = teams.map(at);
+  const rounds = perRound.rows.filter(r => cell(r.c[col.round]) > 0).map(r => {
+    const o = {}; for (const k in col) o[k] = cell(r.c[col[k]]);
+    return { ...o, run: totals.map(i => cell(r.c[i])) };
+  });
+  return { text, cells, breakers, games, rounds };
+}
+
+/* ---------- Matching cells to the page (nothing is recalculated) ---------- */
+function buildModel({ text, cells, breakers, games, rounds }) {
+  const missing = [], teams = [text['Team 1'], text['Team 2']];
+  const fig = label => { if (!(label in cells)) { missing.push(label); return null; } return cells[label]; };
+  // Two labels carry a team name. If the teams change but the label does not, use its position.
+  const named = (start, end, t) => {
+    const all = Object.keys(cells).filter(k => k.startsWith(start) && k.endsWith(end) && !/^Team [12] /.test(k));
+    return fig(all.includes(start + teams[t] + end) ? start + teams[t] + end : all[t] ?? start + teams[t] + end);
+  };
+  const teamOf = {}, people = [];
+  [0, 1].forEach(t => [1, 2].forEach(p => {
+    const name = text[`Team ${t + 1} Player ${p}`]; if (!name) return;
+    if (!breakers[name]) missing.push(name + ' breaker stats');
+    const [opened, wins, losses, rate] = breakers[name] || [];
+    teamOf[name] = t; people.push({ name, team: t, queens: fig(`Team ${t + 1} Player ${p} Queen`), opened, wins, losses, rate });
+  }));
+  const stats = [0, 1].map(t => { const T = `Team ${t + 1} `; return {
+    name: teams[t], score: fig(T + 'Current Game Total score'), last: fig(`Team${t + 1} Last Score`),
+    gamesWon: named('Team ', ' Games Won', t), gamesPct: fig(T + 'Win Rate %'),
+    rounds: named('Rounds won by ', '', t), highest: fig(T + 'Highest Round'),
+    queens: fig(T + 'Queen Count'), queenPct: fig(T + 'Queen Conversion %'), wasted: fig(T + 'Wasted Queens'),
+    openWins: fig(T + 'Wins When Opened'), openPct: fig(T + 'Opening Win %')
+  }; });
+
+  let seats = [1, 2, 3, 4].map(i => text['Order ' + i]);
+  if (new Set(seats).size !== 4 || !seats.every(n => n in teamOf)) seats = [0, 2, 1, 3].map(i => people[i]?.name).filter(Boolean);
+  const first = seats.indexOf(people[0]?.name); if (first > 0) seats = seats.slice(first).concat(seats.slice(0, first));
+
+  const current = rounds.map(r => ({ ...r, win: teams.indexOf(r.team), queenTeam: teamOf[r.queen] }));
+  return { teams, stats, people, seats, next: text['Next Breaker'], game: fig('Current Game'), round: fig('Current Round'), today: fig('Total Rounds Today'), current, games, missing };
+}
+
+/* ---------- Drawing ---------- */
+let model = null, before = null, lastDrawn = '';
+function render() {
+  const m = model; if (!m) return;
+  $('fGame').textContent = show(m.game); $('fRound').textContent = show(m.round); $('fToday').textContent = show(m.today);
+  document.querySelectorAll('.legend').forEach(l => l.innerHTML = m.teams.map((t, i) => `<span style="--c:${teamColor(i)}"><i></i>${esc(t)}</span>`).join(''));
+  m.stats.forEach((s, i) => drawTeam(s, i, m));
+  drawSeats(m); drawRace(m); drawGames(m); drawH2H(m); drawBreakers(m);
+  before = m;
+}
+function drawTeam(s, i, m) {
+  const el = $('team' + i), goal = CONFIG.winningScore, other = m.stats[1 - i].score;
+  const won = s.score >= goal && s.score > other;
+  if (!el.firstChild) el.innerHTML = '<div class="row"><h2></h2><div class="won">Games won <b></b></div></div><div class="row"><div class="score"></div><div class="last">Last round<b></b></div></div><div><div class="track"><span></span></div><p class="goal"></p></div>';
+  el.querySelector('h2').textContent = s.name;
+  el.querySelector('.won b').textContent = show(s.gamesWon);
+  el.querySelector('.last b').textContent = s.last > 0 ? '+' + s.last : show(s.last);
+  el.querySelector('.track span').style.width = Math.min(100, s.score / goal * 100) + '%';
+  el.querySelector('.goal').textContent = won ? `Won game ${m.game}` : `${Math.max(0, goal - s.score)} more to win`;
+  el.classList.toggle('winner', won);
+  const from = before ? before.stats[i].score : s.score;
+  const sc = el.querySelector('.score');
+  if (from !== s.score) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+  sc.textContent = show(s.score);
+}
+function drawSeats(m) {
+  const t = $('table'); t.querySelectorAll('.seat').forEach(e => e.remove());
+  m.seats.forEach((n, i) => {
+    const p = m.people.find(x => x.name === n), next = n === m.next, d = document.createElement('div');
+    d.className = `seat s${i}${next ? ' next' : ''}`; d.style.setProperty('--c', teamColor(p.team));
+    d.innerHTML = `${next ? '<small>Next shot</small>' : ''}<span>${esc(n)}</span><span class="q" title="Queens taken">${crown()} ${show(p.queens)}</span>`;
+    t.append(d);
+  });
+  const at = m.seats.indexOf(m.next);
+  $('striker').style.visibility = at < 0 ? 'hidden' : '';
+  if (at >= 0) { $('striker').style.transformOrigin = '200px 200px'; $('striker').style.transform = `rotate(${-90 * at}deg)`; }
+}
+const hover = text => `data-tip="${esc(text)}"`;
+function axis(max) { const step = max <= 32 ? 10 : max <= 80 ? 20 : 50; const out = []; for (let v = 0; v <= max; v += step) out.push(v); return out; }
+function frame(el, max) {
+  const w = el.clientWidth, h = el.clientHeight, u = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const L = u * 2, R = w - u * .3, T = u * 1.7, B = h - u * 1.7, y = v => B - (B - T) * v / max;
+  let g = axis(max).map(v => `<line x1="${L}" x2="${R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - u * .5}" y="${y(v) + u * .35}" text-anchor="end">${v}</text>`).join('');
+  const goal = y(CONFIG.winningScore);
+  return { w, h, u, L, R, T, B, y, grid: g, goal: `<line x1="${L}" x2="${R}" y1="${goal}" y2="${goal}" stroke="var(--ink-2)" stroke-width="1.5" stroke-dasharray="6 4"/>` };
+}
+function drawRace(m) {
+  $('raceTitle').textContent = `Game ${show(m.game)}, round by round`;
+  const el = $('race'), run = [[0, 0], ...m.current.map(r => r.run)];
+  const f = frame(el, Math.max(CONFIG.winningScore + 1, ...run.flat())), n = Math.max(run.length - 1, 4), right = f.R - f.u * 2.2;
+  const x = i => f.L + f.u * .4 + (right - f.L - f.u * .4) * i / n;
+  let s = f.grid + f.goal + `<text x="${f.L + f.u * .4}" y="${f.y(CONFIG.winningScore) + f.u * 1.2}">${CONFIG.winningScore} to win</text>`;
+  const every = Math.ceil(n / 14);
+  for (let i = 1; i <= n; i += every) s += `<text x="${x(i)}" y="${f.h - f.u * .2}" text-anchor="middle">${i}</text>`;
+  const end = run.at(-1), ly = end.map(v => f.y(v)); const gap = f.u * 1.25;
+  if (Math.abs(ly[0] - ly[1]) < gap) { const mid = (ly[0] + ly[1]) / 2, up = end[0] >= end[1] ? 0 : 1; ly[up] = mid - gap / 2; ly[1 - up] = mid + gap / 2; }
+  [1, 0].forEach(t => {
+    s += `<polyline fill="none" stroke="${teamColor(t)}" stroke-width="${Math.max(2, f.u * .19)}" stroke-linejoin="round" stroke-linecap="round" points="${run.map((p, i) => x(i) + ',' + f.y(p[t])).join(' ')}"/>`;
+    run.forEach((p, i) => { if (i) s += `<circle cx="${x(i)}" cy="${f.y(p[t])}" r="${Math.max(4, f.u * .32)}" fill="${teamColor(t)}" stroke="var(--card)" stroke-width="2"/>`; });
+    if (run.length > 1) s += `<text class="v" x="${x(run.length - 1) + f.u * .7}" y="${ly[t] + f.u * .4}">${end[t]}</text>`;
+  });
+  const bw = x(1) - x(0);
+  m.current.forEach((r, k) => s += `<rect x="${x(k + 1) - bw / 2}" y="0" width="${bw}" height="${f.h}" fill="transparent" ${hover(roundTip(r, m) + `\nScore: ${m.teams[0]} ${run[k + 1][0]}, ${m.teams[1]} ${run[k + 1][1]}`)}/>`);
+  el.innerHTML = `<svg role="img" aria-label="Running score">${s}</svg>`;
+  $('strip').innerHTML = m.current.map(r => `<div ${hover(roundTip(r, m))} style="--c:${r.win ? 'var(--t2-deep)' : 'var(--t1-deep)'}"><b>${r.points}</b>${r.queen ? crown(r.queenTeam === r.win ? '' : 'lost') : ''}</div>`).join('') || '<p class="note">Waiting for the first round of this game.</p>';
+}
+const roundTip = (r, m) => `Round ${r.round}: ${r.team} +${r.points}\nOpened by ${r.opener || '–'}\nQueen: ${r.queen || 'none'}`;
+function drawGames(m) {
+  const el = $('games'), f = frame(el, Math.max(CONFIG.winningScore + 1, ...m.games.flatMap(g => g.s)));
+  const slot = (f.R - f.L) / Math.max(m.games.length, 3), bw = Math.min(slot * .36, f.u * 1.9), rad = 4;
+  let s = f.grid;
+  let bars = '';
+  m.games.forEach((g, k) => {
+    const c = f.L + slot * (k + .5);
+    s += `<text x="${c}" y="${f.h - f.u * .2}" text-anchor="middle">${g.n}</text>`;
+    g.s.forEach((v, t) => {
+      const x = t ? c + 1 : c - 1 - bw, y = f.y(v), h = f.B - y, r = Math.min(rad, h);
+      if (h > 0) s += `<path fill="${teamColor(t)}" d="M${x},${f.B}v${-(h - r)}q0,${-r} ${r},${-r}h${bw - 2 * r}q${r},0 ${r},${r}v${h - r}z"/>`;
+      if (bw > f.u * 1.05) bars += `<text class="v" x="${x + bw / 2}" y="${y - f.u * .4}" text-anchor="middle">${v}</text>`;
+    });
+    bars += `<rect x="${c - slot / 2}" y="0" width="${slot}" height="${f.h}" fill="transparent" ${hover(`Game ${g.n}\n${m.teams[0]}: ${g.s[0]}\n${m.teams[1]}: ${g.s[1]}`)}/>`;
+  });
+  el.innerHTML = `<svg role="img" aria-label="Points by game">${s + bars}</svg>`;
+}
+function drawH2H(m) {
+  const rows = [['Rounds won', 'rounds'], ['Highest round', 'highest'], [crown() + ' Queens taken', 'queens'], [crown() + ' + round won', 'queenPct', 1], [crown() + ' wasted', 'wasted'], ['Games won', 'gamesPct', 1], ['Opening wins', 'openWins'], ['Opening win rate', 'openPct', 1]];
+  $('h2h').innerHTML = rows.map(([label, k, p]) => {
+    const v = m.stats.map(s => s[k]), max = p ? 1 : Math.max(...v, 1), out = p ? pct : show;
+    return `<div><b>${out(v[0])}</b><div class="mid"><span>${label}</span><div class="bars">${v.map(x => `<span><i style="width:${(x || 0) / max * 100}%"></i></span>`).join('')}</div></div><b>${out(v[1])}</b></div>`;
+  }).join('');
+}
+function drawBreakers(m) {
+  $('breakers').innerHTML = m.people.map(p => `<div style="--c:${teamColor(p.team)}"><span class="n">${esc(p.name)}</span><span class="r">${pct(p.rate)}</span><div class="meter"><i style="width:${(p.rate || 0) * 100}%"></i></div><p>Opened <b>${show(p.opened)}</b>, won <b>${show(p.wins)}</b>, lost <b>${show(p.losses)}</b></p></div>`).join('');
+}
+(function drawBoard() {
+  let l = '<circle cx="200" cy="200" r="52"/>', c = '';
+  for (let a = 0; a < 4; a++) l += `<g transform="rotate(${a * 90} 200 200)"><path d="M100 302H300M100 320H300"/><circle cx="100" cy="311" r="9" fill="#c4322b"/><circle cx="300" cy="311" r="9" fill="#c4322b"/><path d="M72 328L132 268"/></g>`;
+  const coin = (x, y, f) => `<circle cx="${x}" cy="${y}" r="10" fill="${f}" stroke="var(--wood-line)" stroke-width="1.5"/>`;
+  for (let i = 0; i < 18; i++) { const inner = i < 6, a = (inner ? i * 60 : (i - 6) * 30) * Math.PI / 180, r = inner ? 21 : 41; c += coin(200 + r * Math.cos(a), 200 + r * Math.sin(a), i % 2 ? '#22201d' : '#fff8ea'); }
+  $('lines').innerHTML = l; $('coins').innerHTML = c + coin(200, 200, '#d92d3a');
+})();
+
+/* ---------- Tooltips ---------- */
+addEventListener('pointermove', e => {
+  const t = e.target.closest?.('[data-tip]'), tip = $('tip'); tip.hidden = !t; if (!t) return;
+  tip.textContent = t.dataset.tip;
+  tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + 'px';
+  tip.style.top = Math.max(8, e.clientY - tip.offsetHeight - 10) + 'px';
+});
+new ResizeObserver(() => { if (model) { drawRace(model); drawGames(model); } }).observe($('race'));
+document.fonts?.ready.then(() => { if (model) render(); });
+
+/* ---------- Connecting and refreshing ---------- */
+const parseId = s => { s = (s || '').trim(); if (/\/d\/e\//.test(s)) return null; const m = s.match(/\/d\/([\w-]{20,})/) || s.match(/^([\w-]{20,})$/); return m ? m[1] : null; };
+const store = { get() { try { return localStorage.getItem('carromSheet'); } catch { return null; } }, set(v) { try { localStorage.setItem('carromSheet', v); } catch {} } };
+let sheetId = null, timer = 0, session = 0, failures = 0, lastOk = 0;
+function status(cls, text) { $('status').className = 'status ' + cls; $('status').lastElementChild.textContent = text; }
+const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+
+async function refresh() {
+  clearTimeout(timer); const mine = session;
+  if (!sheetId) return;
+  try {
+    const raw = await readSheet(sheetId); if (mine !== session) return;
+    const next = JSON.stringify(raw);
+    const m = buildModel(raw);
+    if (next !== lastDrawn) { model = m; render(); lastDrawn = next; }
+    failures = 0; lastOk = Date.now();
+    if (m.missing.length) status('bad', `Live, but not found in the sheet: ${m.missing.slice(0, 2).join(', ')}${m.missing.length > 2 ? ` and ${m.missing.length - 2} more` : ''}`);
+    else status('live', 'Live, checked ' + clock(lastOk));
+    if ($('setup').open && $('setup').dataset.wait) { delete $('setup').dataset.wait; $('problem').textContent = ''; $('setup').close(); }
+  } catch (e) {
+    if (mine !== session) return;
+    failures++;
+    status('bad', lastOk ? 'Reconnecting, last checked ' + clock(lastOk) : 'Not connected');
+    if (!lastOk) openSetup(IN_PREVIEW ? PREVIEW_HELP : e.message);
+  }
+  if (mine === session) timer = setTimeout(refresh, Math.min(60, CONFIG.refreshSeconds * 2 ** Math.min(failures, 4)) * 1000);
+}
+function connect(id) {
+  session++; sheetId = id; model = before = null; lastDrawn = ''; lastOk = failures = 0;
+  store.set(id);
+  // Keeps the sheet in the address so it can be shared. File previews do not allow this.
+  try { if (location.hash !== '#sheet=' + id) history.replaceState(null, '', '#sheet=' + id); } catch {}
+  status('', 'Connecting'); refresh();
+}
+function openSetup(msg = '') { $('problem').textContent = msg; $('link').value ||= sheetId ? 'https://docs.google.com/spreadsheets/d/' + sheetId : ''; if (!$('setup').open) $('setup').showModal(); $('setup').dataset.wait = 1; }
+$('btnSetup').onclick = () => { openSetup(); delete $('setup').dataset.wait; };
+$('btnClose').onclick = () => $('setup').close();
+$('btnConnect').onclick = () => { const id = parseId($('link').value); if (!id) { $('problem').textContent = 'That is not a Google Sheet link. Copy it from the address bar while the sheet is open.'; return; } $('problem').textContent = 'Connecting…'; $('setup').dataset.wait = 1; connect(id); };
+$('link').onkeydown = e => { if (e.key === 'Enter') $('btnConnect').click(); };
+$('btnFull').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.()?.catch(() => {});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+
+/* ---------- Sample data (example names) ---------- */
+function sample() {
+  const each = (label, a, b) => ({ ['Team 1 ' + label]: a, ['Team 2 ' + label]: b });
+  return {
+    text: { 'Team 1': 'Blue', 'Team 2': 'Red', 'Next Breaker': 'Player A', 'Team 1 Player 1': 'Player A', 'Team 1 Player 2': 'Player B', 'Team 2 Player 1': 'Player C', 'Team 2 Player 2': 'Player D', 'Order 1': 'Player C', 'Order 2': 'Player A', 'Order 3': 'Player D', 'Order 4': 'Player B' },
+    cells: { 'Current Game': 6, 'Current Round': 9, 'Total Rounds Today': 52, 'Team1 Last Score': 6, 'Team2 Last Score': 0, 'Rounds won by Blue': 29, 'Rounds won by Red': 23, 'Team Blue Games Won': 4, 'Team Red Games Won': 2,
+      ...each('Player 1 Queen', 12, 13), ...each('Player 2 Queen', 13, 14), ...each('Queen Count', 25, 27), ...each('Queen Conversion %', 17 / 25, 15 / 27), ...each('Highest Round', 11, 13), ...each('Current Game Total score', 29, 15),
+      ...each('Win Rate %', 4 / 6, 2 / 6), ...each('Wins When Opened', 16, 13), ...each('Opening Win %', 16 / 26, 13 / 26), ...each('Wasted Queens', 8, 12) },
+    breakers: { 'Player A': [14, 8, 6, 8 / 14], 'Player B': [12, 8, 4, 8 / 12], 'Player C': [13, 7, 6, 7 / 13], 'Player D': [13, 6, 7, 6 / 13] },
+    games: [[20, 34], [33, 8], [35, 28], [8, 29], [29, 13], [29, 15]].map((s, i) => ({ n: i + 1, s })),
+    rounds: [['Blue', 6, 'Player B', 'Player C', 6, 0], ['Red', 7, 'Player C', 'Player A', 6, 7], ['Red', 7, 'Player C', 'Player D', 6, 14], ['Blue', 6, 'Player A', 'Player B', 12, 14], ['Blue', 1, 'Player D', 'Player C', 13, 14], ['Red', 1, 'Player B', 'Player A', 13, 15], ['Blue', 6, 'Player A', 'Player D', 19, 15], ['Blue', 4, 'Player D', 'Player B', 23, 15], ['Blue', 6, 'Player B', 'Player C', 29, 15]]
+      .map(([team, points, queen, opener, a, b], i) => ({ round: i + 1, team, points, queen, opener, run: [a, b] }))
+  };
+}
+function showSample() { session++; clearTimeout(timer); sheetId = null; before = null; model = buildModel(sample()); render(); status('bad', 'Sample data, not live'); $('setup').close(); }
+$('btnDemo').onclick = showSample;
+
+function start() {
+  if (location.hash === '#demo') return showSample();
+  const id = parseId((location.hash.match(/sheet=([^&]+)/) || [])[1]) || parseId(CONFIG.sheetLink) || parseId(store.get());
+  id ? connect(id) : openSetup();
+}
+addEventListener('hashchange', start);
+start();
+</script>
+</body>
+</html>
